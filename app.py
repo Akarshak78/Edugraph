@@ -67,8 +67,17 @@ st.markdown(
         --eg-primary:#4F46E5; --eg-primary-2:#7C3AED; --eg-ink:#0F172A;
         --eg-muted:#64748B; --eg-line:#E2E8F0;
       }
-      html, body, [class*="st-"] {
+      /* Apply the app font everywhere EXCEPT Streamlit's icon elements - those
+         must keep their icon font, or the glyphs render as literal words
+         (e.g. "upload", "arrow") and overlap the surrounding labels. */
+      html, body,
+      [class*="st-"]:not([data-testid="stIconMaterial"]):not([class*="material-symbols"]) {
         font-family:"Inter","Segoe UI",-apple-system,Roboto,Helvetica,Arial,sans-serif;
+      }
+      /* Belt-and-braces: force the Material icon font back on icon elements. */
+      [data-testid="stIconMaterial"],
+      [class*="material-symbols"] {
+        font-family:"Material Symbols Rounded" !important;
       }
       .block-container {padding-top:2rem; padding-bottom:4rem; max-width:1180px;}
 
