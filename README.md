@@ -385,9 +385,25 @@ The app is a normal Streamlit process; it needs no database and no GPU.
 | Disk | 1 GB | Dependencies plus generated PNGs (~2–6 MB each). |
 | Egress | Outbound HTTPS | Eden AI / Gemini + image provider. |
 
-**Streamlit Community Cloud:** push the repo, set `EDEN_API_KEY`, `GEMINI_API_KEY` and the chosen
-image-provider key in *Settings → Secrets*, and set the entry point to `app.py`.
-The included `.gitignore` prevents accidental secret commits.
+**Streamlit Community Cloud:** push the repo, then open the app and go to
+**Manage app → Settings → Secrets**. Paste the same keys from your local `.env`
+in TOML form and save (the app reads them via `st.secrets`, so no `.env` file is
+needed on the cloud host):
+
+```toml
+EDEN_API_KEY = "sk-eden-live-..."
+EDEN_MODEL = ""                     # blank = default free model
+GEMINI_API_KEY = "AQ...."
+GEMINI_MODEL = "gemini-3.5-flash"
+IMAGE_PROVIDER = "huggingface"
+HF_TOKEN = "hf_..."
+HF_IMAGE_ROUTE = "fal-ai/fal-ai/flux/schnell"
+IMAGE_SOURCE = "auto"
+WEB_IMAGE_BACKENDS = "duckduckgo"
+```
+
+Set the entry point to `app.py`. The included `.gitignore` prevents accidental
+secret commits — never commit `.env` or `secrets.toml`.
 
 **Docker (sketch):**
 

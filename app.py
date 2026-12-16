@@ -591,8 +591,9 @@ def main() -> None:
 
     if not eden_available() and not puter_available() and not gemini_available():
         st.error(
-            "Content generation is not set up yet — add EDEN_API_KEY (or "
-            "GEMINI_API_KEY) to your `.env` file, then reload the app."
+            "Content generation is not set up yet — set EDEN_API_KEY (or "
+            "GEMINI_API_KEY) in your `.env` file locally, or in the app's "
+            "**Secrets** on Streamlit Cloud, then reload the app."
         )
     elif not web_search_available() and not providers_available():
         st.warning("No illustration source is available - the infographic will render without images.")

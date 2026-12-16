@@ -75,9 +75,39 @@ class MissingCredentialError(EduGraphError):
 # ---------------------------------------------------------------------------
 
 
+def _streamlit_secret(name: str) -> str | None:
+    """Read a value from Streamlit's secret store, or ``None`` if unavailable.
+
+    Streamlit Community Cloud hosts the app without a local ``.env`` file;
+    secrets are configured in the app dashboard and exposed through
+    ``st.secrets``. This helper reads them defensively (missing secrets file or
+    a non-Streamlit runtime simply yields ``None``).
+    """
+    try:
+        import streamlit as st
+
+        secrets = st.secrets
+        if name not in secrets:
+            return None
+        value = secrets[name]
+    except Exception:
+        return None
+    if value is None:
+        return None
+    value = str(value).strip()
+    return value or None
+
+
 def get_env(name: str, default: str | None = None) -> str | None:
-    """Return an environment variable, treating empty strings as unset."""
+    """Return a config value, treating empty strings as unset.
+
+    Resolution order: the process environment (populated locally from ``.env``)
+    first, then Streamlit's secret store (used on Streamlit Cloud, which has no
+    ``.env`` file).
+    """
     value = os.environ.get(name)
+    if value is None:
+        value = _streamlit_secret(name)
     if value is None:
         return default
     value = value.strip()
@@ -103,8 +133,8 @@ def require_secret(candidates: Sequence[str], friendly_name: str) -> str:
     if not value:
         names = " or ".join(candidates)
         raise MissingCredentialError(
-            f"{friendly_name} is not configured. Set {names} in your environment "
-            f"or in the .env file (see .env.example)."
+            f"{friendly_name} is not configured. Set {names} in your environment, "
+            f"in the .env file (see .env.example), or in Streamlit Secrets."
         )
     return value
 
