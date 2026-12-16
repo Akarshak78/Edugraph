@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# EduGraph AI - Python dependencies
+# Tested with Python 3.11 on Windows / macOS / Linux.
+# ---------------------------------------------------------------------------
+
+# Web interface
+streamlit>=1.33,<2.0
+
+# Google Gemini (educational content generation)
+google-genai>=1.0
+
+# Image composition / editing
+pillow>=10.2
+
+# Structured AI output validation
+pydantic>=2.6
+
+# Environment variable loading
+python-dotenv>=1.0
+
+# HTTP client for hosted image-inference providers and Gemini REST fallback
+requests>=2.31
+
+# Keyless web image search (DuckDuckGo) - fallback for real diagrams when the
+# Google Custom Search API is not configured. Optional at runtime.
+ddgs>=9.0

@@ -1,0 +1,26 @@
+# Local secrets - never commit
+.env
+.env.local
+.streamlit/secrets.toml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated artefacts
+outputs/*
+!outputs/.gitkeep
+samples/*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,10 @@
+# Streamlit UI theme - gives the app a consistent, professional look.
+[theme]
+primaryColor = "#4F46E5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+font = "sans-serif"
+
+[browser]
+gatherUsageStats = false
