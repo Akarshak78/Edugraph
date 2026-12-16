@@ -359,6 +359,30 @@ class InfographicContent(BaseModel):
         return prompts[: len(self.sections)]
 
 
+def _loads_json(text: str) -> dict:
+    """Parse a JSON object, repairing the formatting mistakes models often make.
+
+    ``json.loads`` is strict, but models routinely emit JSON with unquoted keys,
+    trailing commas or ``//`` comments - all of which are *valid JavaScript* but
+    invalid JSON. Taking the naive ``model_validate_json`` path would surface
+    these as an opaque "Invalid JSON: key must be a string" error, so we repair
+    the common cases before parsing.
+    """
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    repaired = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)   # /* block */ comments
+    repaired = re.sub(r"(?m)^\s*//.*$", "", repaired)            # // line comments
+    repaired = re.sub(r",(\s*[}\]])", r"\1", repaired)           # trailing commas
+    # Bare (unquoted) object keys -> quoted, e.g. `{ title:` or `, sections:`
+    repaired = re.sub(r'([\{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:', r'\1"\2":', repaired)
+    try:
+        return json.loads(repaired)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Could not parse the model response as JSON: {exc}") from exc
+
+
 def _extract_json(text: str) -> dict:
     """Pull the first JSON object out of a model response string."""
     text = (text or "").strip()
@@ -368,7 +392,7 @@ def _extract_json(text: str) -> dict:
     start, end = text.find("{"), text.rfind("}")
     if start == -1 or end == -1 or end <= start:
         raise ValueError("No JSON object found in the model response.")
-    return json.loads(text[start : end + 1])
+    return _loads_json(text[start : end + 1])
 
 
 # ---------------------------------------------------------------------------
@@ -396,12 +420,12 @@ INFOGRAPHIC STYLE: {style}{notes}
 Requirements:
 - title: a punchy title of at most 8 words that names the topic.
 - subtitle: a single framing sentence of at most 15 words.
-- introduction: 2-3 sentences (max 60 words) that set context and say why it matters.
-- sections: between 3 and 5 sections. Each section has:
+- introduction: 2 sentences (hard limit 35 words) that set context and say why it matters.
+- sections: between 3 and 4 sections. Each section has:
     * heading: 2-6 words, no trailing punctuation;
-    * body: 2-3 factual sentences (max 55 words) pitched at the target audience;
+    * body: 1-2 factual sentences (hard limit 30 words) pitched at the target audience;
     * icon: exactly one emoji representing the section.
-- key_facts: 3-5 memorable standalone facts, each under 18 words.
+- key_facts: 3-4 memorable standalone facts, each under 15 words.
 - conclusion: 1-2 sentences summarising the takeaway.
 - image_prompts: exactly one DIFFERENT descriptive English prompt per section, describing a
   clean flat-vector educational illustration of that section's idea. Prompts must describe
@@ -834,13 +858,16 @@ def generate_content(
             "Content generation failed: Eden AI, Puter.js and Gemini all returned no usable response."
         )
 
+    # Validate the *parsed* object rather than the raw string: Pydantic parses a
+    # string before its before-validators run, so a malformed key would fail with
+    # an opaque "Invalid JSON" error before our repair logic could help.
     try:
-        content = InfographicContent.model_validate_json(raw)
+        content = InfographicContent.model_validate(_extract_json(raw))
     except Exception as first_error:  # noqa: BLE001 - any validation failure is recoverable
         logger.warning("First response failed validation: %s", first_error)
         try:
             repaired = _repair_any(prompt, raw, str(first_error))
-            content = InfographicContent.model_validate_json(repaired)
+            content = InfographicContent.model_validate(_extract_json(repaired))
         except Exception as second_error:  # noqa: BLE001
             raise EduGraphError(
                 "The model returned content that did not match the required schema. "

@@ -343,9 +343,9 @@ class InfographicRenderer:
         # topics (and two-column layouts, which split the content in half) grow
         # to fill the page with no dead space, while long ones shrink until
         # every card fits the fixed sheet height.
-        lo, hi = base * 0.6, base * 1.7
+        lo, hi = base * 0.6, base * 2.4
         best: Optional[Image.Image] = None
-        for _ in range(8):
+        for _ in range(9):
             mid = (lo + hi) / 2
             candidate = self._compose(hero_image, section_images, mid)
             if candidate is not None:
@@ -403,7 +403,7 @@ class InfographicRenderer:
                 hero_h=self._t(360),
                 section_head=58, section_body=48,
                 section_thumb=200 * font_scale, section_padding=self._t(26),
-                left_ratio=0.40,
+                left_ratio=0.48,
             )
         if variant == "grid":
             return self._compose_portrait_grid(hero_image, section_images, font_scale, force)
