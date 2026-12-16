@@ -106,7 +106,7 @@ def get_env(name: str, default: str | None = None) -> str | None:
     ``.env`` file).
     """
     value = os.environ.get(name)
-    if value is None:
+    if value is None or not value.strip():
         value = _streamlit_secret(name)
     if value is None:
         return default
