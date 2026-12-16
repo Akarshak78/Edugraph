@@ -264,7 +264,7 @@ def draw_paragraph(
     font,
     fill: RGB,
     max_width: int,
-    line_spacing: float = 1.32,
+    line_spacing: float = 1.2,
 ) -> int:
     """Draw wrapped text and return the height it consumed (pixels)."""
     lines = wrap_text(text, font, max_width)
@@ -294,7 +294,7 @@ def draw_label(
     return width, height
 
 
-def _measure_lines(text: str, font, max_width: int, line_spacing: float = 1.32) -> int:
+def _measure_lines(text: str, font, max_width: int, line_spacing: float = 1.2) -> int:
     """Height that :func:`draw_paragraph` would consume for ``text``."""
     lines = wrap_text(text, font, max_width)
     return int(text_height(font) * line_spacing) * max(1, len(lines))
@@ -399,20 +399,22 @@ class InfographicRenderer:
         if self.layout.startswith("Landscape"):
             return self._compose_two_column(
                 hero_image, section_images, font_scale, force,
-                title_size=82, margin=self._t(104), gap=self._t(64),
-                hero_h=int(self._t(640) * font_scale),
+                title_size=82, margin=self._t(96), gap=self._t(56),
+                hero_h=self._t(360),
                 section_head=58, section_body=48,
-                section_thumb=300 * font_scale, section_padding=self._t(34),
+                section_thumb=200 * font_scale, section_padding=self._t(26),
+                left_ratio=0.40,
             )
         if variant == "grid":
             return self._compose_portrait_grid(hero_image, section_images, font_scale, force)
         if variant == "split":
             return self._compose_two_column(
                 hero_image, section_images, font_scale, force,
-                title_size=118, margin=self._t(132), gap=self._t(60),
-                hero_h=int(self._t(520) * font_scale),
+                title_size=100, margin=self._t(132), gap=self._t(60),
+                hero_h=self._t(440),
                 section_head=58, section_body=46,
                 section_thumb=320 * font_scale, section_padding=self._t(38),
+                left_ratio=0.46,
             )
         return self._compose_portrait(hero_image, section_images, font_scale, force)
 
@@ -493,7 +495,7 @@ class InfographicRenderer:
 
         if hero_image is not None and theme.show_illustrations:
             cursor = self._paste_hero(
-                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(460) * font_scale)
+                canvas, hero_image, margin, self.width - margin, cursor, self._t(400)
             ) + self._t(32)
             draw = ImageDraw.Draw(canvas)
 
@@ -547,10 +549,15 @@ class InfographicRenderer:
         section_body: float,
         section_thumb: float,
         section_padding: int,
+        left_ratio: float = 0.5,
     ) -> Optional[Image.Image]:
         """Narrative column (hero, intro, facts, takeaway) beside the sections.
 
         Shared by the landscape sheet and the portrait ``split`` variant.
+        ``left_ratio`` sets the narrative column's share of the width; the
+        section column takes the rest. Giving the *sections* more width lets
+        their body text wrap onto fewer lines, which in turn lets the type scale
+        grow, so text-heavy topics stay legible.
         """
         theme, colors = self.theme, self._palette()
         canvas = Image.new("RGBA", (self.width, self.height), parse_hex(theme.background) + (255,))
@@ -564,26 +571,26 @@ class InfographicRenderer:
         cursor = self._draw_header(canvas, draw, font, colors, margin, self.width - margin, title_size)
 
         content_w = self.width - margin * 2
-        col_w = (content_w - gap) // 2
-        left = (margin, margin + col_w)
-        right = (margin + col_w + gap, self.width - margin)
+        left_w = int((content_w - gap) * left_ratio)
+        left = (margin, margin + left_w)
+        right = (margin + left_w + gap, self.width - margin)
 
         # --- left column: hero, introduction, key facts, takeaway -----------
         y = cursor
         if hero_image is not None and theme.show_illustrations:
-            y = self._paste_hero(canvas, hero_image, left[0], left[1], y, hero_h, 40) + self._t(32)
+            y = self._paste_hero(canvas, hero_image, left[0], left[1], y, hero_h, 40) + self._t(24)
             draw = ImageDraw.Draw(canvas)
 
         y = self._text_card(
             canvas, draw, self.content.introduction, (left[0], y, left[1]),
             {"font": font(44), "fill": colors["body"], "surface": colors["surface"],
              "accent": colors["accent"], "bar": None, "padding": self._t(40)},
-        ) + self._t(26)
+        ) + self._t(20)
 
         y = self._facts_card(
             canvas, draw, self.content.key_facts, (left[0], y, left[1]), font, colors,
             fact_size=40, heading_size=34, padding=self._t(40),
-        ) + self._t(26)
+        ) + self._t(20)
 
         y = self._text_card(
             canvas, draw, self.content.conclusion, (left[0], y, left[1]),
@@ -604,7 +611,7 @@ class InfographicRenderer:
                 colors["accent"] if index % 2 == 0 else colors["secondary"],
                 font, colors, head_size=section_head, body_size=section_body,
                 thumb_size=section_thumb, padding=section_padding,
-            ) + self._t(26)
+            ) + self._t(18)
         right_bottom = y
 
         if max(left_bottom, right_bottom) > right_limit and not force:
@@ -634,7 +641,7 @@ class InfographicRenderer:
 
         if hero_image is not None and theme.show_illustrations:
             cursor = self._paste_hero(
-                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(360) * font_scale)
+                canvas, hero_image, margin, self.width - margin, cursor, self._t(320)
             ) + self._t(30)
             draw = ImageDraw.Draw(canvas)
 
