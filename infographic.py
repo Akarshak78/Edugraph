@@ -340,11 +340,12 @@ class InfographicRenderer:
         section_images = list(section_images or [])
         base = max(0.4, self.theme.font_scale)
         # Binary-search the largest scale whose composition still fits: short
-        # topics grow to fill the page (no dead space) while long ones shrink
-        # until every card fits the fixed sheet height.
-        lo, hi = base * 0.6, base * 1.22
+        # topics (and two-column layouts, which split the content in half) grow
+        # to fill the page with no dead space, while long ones shrink until
+        # every card fits the fixed sheet height.
+        lo, hi = base * 0.6, base * 1.7
         best: Optional[Image.Image] = None
-        for _ in range(6):
+        for _ in range(8):
             mid = (lo + hi) / 2
             candidate = self._compose(hero_image, section_images, mid)
             if candidate is not None:
@@ -398,20 +399,20 @@ class InfographicRenderer:
         if self.layout.startswith("Landscape"):
             return self._compose_two_column(
                 hero_image, section_images, font_scale, force,
-                title_size=78, margin=self._t(110), gap=self._t(70),
-                hero_h=int(self._t(600) * font_scale),
-                section_head=40, section_body=30,
-                section_thumb=230 * font_scale, section_padding=self._t(36),
+                title_size=82, margin=self._t(104), gap=self._t(64),
+                hero_h=int(self._t(640) * font_scale),
+                section_head=58, section_body=48,
+                section_thumb=300 * font_scale, section_padding=self._t(34),
             )
         if variant == "grid":
             return self._compose_portrait_grid(hero_image, section_images, font_scale, force)
         if variant == "split":
             return self._compose_two_column(
                 hero_image, section_images, font_scale, force,
-                title_size=118, margin=self._t(140), gap=self._t(64),
-                hero_h=int(self._t(620) * font_scale),
-                section_head=44, section_body=32,
-                section_thumb=250 * font_scale, section_padding=self._t(40),
+                title_size=118, margin=self._t(132), gap=self._t(60),
+                hero_h=int(self._t(520) * font_scale),
+                section_head=58, section_body=46,
+                section_thumb=320 * font_scale, section_padding=self._t(38),
             )
         return self._compose_portrait(hero_image, section_images, font_scale, force)
 
@@ -433,7 +434,7 @@ class InfographicRenderer:
 
     def _draw_header(self, canvas, draw, font, colors, x0, x1, title_size: float) -> int:
         """Draw the branding pill, title, subtitle and rule. Returns the new y."""
-        cursor = self._t(150)
+        cursor = self._t(132)
         pill_font = font(30, True)
         draw_label(
             draw,
@@ -443,20 +444,20 @@ class InfographicRenderer:
             colors["on_accent"],
             colors["accent"],
         )
-        cursor += self._t(80)
+        cursor += self._t(66)
 
         title_font = font(title_size, True)
         cursor += draw_paragraph(draw, self.content.title, (x0, cursor), title_font, colors["heading"], x1 - x0, 1.12)
-        cursor += self._t(16)
+        cursor += self._t(12)
 
         subtitle_font = font(title_size * 0.44)
         cursor += draw_paragraph(draw, self.content.subtitle, (x0, cursor), subtitle_font, colors["muted"], x1 - x0, 1.3)
-        cursor += self._t(34)
+        cursor += self._t(26)
 
         draw.rounded_rectangle(
             (x0, cursor, x0 + self._t(240), cursor + self._t(12)), radius=self._t(6), fill=colors["accent"]
         )
-        return cursor + self._t(52)
+        return cursor + self._t(40)
 
     def _draw_footer(self, canvas, draw, font, colors, margin, footer_h) -> None:
         footer_font = font(26)
@@ -464,11 +465,15 @@ class InfographicRenderer:
         draw.text((margin, self.height - footer_h), footer, font=footer_font, fill=colors["muted"])
 
     def _paste_hero(self, canvas, image, x0, x1, y, max_h, radius_units: float = 44) -> int:
-        """Draw the hero banner without cropping; returns the y below the image."""
+        """Draw the hero as a *full-width* banner and return the y below it.
+
+        The banner always spans the whole column and is cropped to fill (cover),
+        so the illustration reads as a proper hero instead of a small picture
+        floating in the middle of the page with dead space on either side.
+        """
         max_w = max(1, x1 - x0)
-        width, height = _fit_width_size(image.size, max_w, max_h)
-        x = x0 + (max_w - width) // 2
-        paste_rounded(canvas, image, (x, y, x + width, y + height), self._t(radius_units))
+        height = max(1, int(max_h))
+        paste_rounded(canvas, image, (x0, y, x0 + max_w, y + height), self._t(radius_units), fit="cover")
         return y + height
 
     # -- portrait (single column, top-to-bottom) ---------------------------
@@ -478,25 +483,25 @@ class InfographicRenderer:
         theme, colors = self.theme, self._palette()
         canvas = Image.new("RGBA", (self.width, self.height), parse_hex(theme.background) + (255,))
         draw = ImageDraw.Draw(canvas)
-        margin = self._t(150)
-        footer_h = self._t(130)
+        margin = self._t(138)
+        footer_h = self._t(112)
 
         def font(size: float, bold: bool = False):
             return self._font(size, bold, font_scale)
 
-        cursor = self._draw_header(canvas, draw, font, colors, margin, self.width - margin, 118)
+        cursor = self._draw_header(canvas, draw, font, colors, margin, self.width - margin, 116)
 
         if hero_image is not None and theme.show_illustrations:
             cursor = self._paste_hero(
-                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(780) * font_scale)
-            ) + self._t(44)
+                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(460) * font_scale)
+            ) + self._t(32)
             draw = ImageDraw.Draw(canvas)
 
         cursor = self._text_card(
             canvas, draw, self.content.introduction, (margin, cursor, self.width - margin),
-            {"font": font(38), "fill": colors["body"], "surface": colors["surface"],
-             "accent": colors["accent"], "bar": None, "padding": self._t(52)},
-        ) + self._t(40)
+            {"font": font(44), "fill": colors["body"], "surface": colors["surface"],
+             "accent": colors["accent"], "bar": None, "padding": self._t(40)},
+        ) + self._t(26)
 
         for index, section in enumerate(self.content.sections):
             illustration = section_images[index] if index < len(section_images) else None
@@ -505,20 +510,20 @@ class InfographicRenderer:
             cursor = self._section_card(
                 canvas, draw, section, illustration, (margin, cursor, self.width - margin),
                 colors["accent"] if index % 2 == 0 else colors["secondary"], font, colors,
-                head_size=52, body_size=36, thumb_size=230 * font_scale, padding=self._t(44),
-            ) + self._t(30)
+                head_size=66, body_size=52, thumb_size=300 * font_scale, padding=self._t(34),
+            ) + self._t(20)
 
         cursor = self._facts_card(
             canvas, draw, self.content.key_facts, (margin, cursor, self.width - margin), font, colors,
-            fact_size=34, heading_size=30, padding=self._t(50),
-        ) + self._t(34)
+            fact_size=40, heading_size=34, padding=self._t(38),
+        ) + self._t(22)
 
         cursor = self._text_card(
             canvas, draw, self.content.conclusion, (margin, cursor, self.width - margin),
-            {"heading": "TAKEAWAY", "heading_font": font(26, True), "font": font(36),
+            {"heading": "TAKEAWAY", "heading_font": font(30, True), "font": font(42),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(48)},
-        ) + self._t(36)
+             "bar": colors["accent"], "padding": self._t(38)},
+        ) + self._t(26)
 
         if cursor + footer_h > self.height and not force:
             return None
@@ -571,20 +576,20 @@ class InfographicRenderer:
 
         y = self._text_card(
             canvas, draw, self.content.introduction, (left[0], y, left[1]),
-            {"font": font(34), "fill": colors["body"], "surface": colors["surface"],
-             "accent": colors["accent"], "bar": None, "padding": self._t(46)},
-        ) + self._t(30)
+            {"font": font(44), "fill": colors["body"], "surface": colors["surface"],
+             "accent": colors["accent"], "bar": None, "padding": self._t(40)},
+        ) + self._t(26)
 
         y = self._facts_card(
             canvas, draw, self.content.key_facts, (left[0], y, left[1]), font, colors,
-            fact_size=32, heading_size=28, padding=self._t(46),
-        ) + self._t(30)
+            fact_size=40, heading_size=34, padding=self._t(40),
+        ) + self._t(26)
 
         y = self._text_card(
             canvas, draw, self.content.conclusion, (left[0], y, left[1]),
-            {"heading": "TAKEAWAY", "heading_font": font(24, True), "font": font(32),
+            {"heading": "TAKEAWAY", "heading_font": font(30, True), "font": font(42),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(44)},
+             "bar": colors["accent"], "padding": self._t(38)},
         )
         left_bottom = y
 
@@ -618,32 +623,32 @@ class InfographicRenderer:
         theme, colors = self.theme, self._palette()
         canvas = Image.new("RGBA", (self.width, self.height), parse_hex(theme.background) + (255,))
         draw = ImageDraw.Draw(canvas)
-        margin = self._t(150)
-        gap = self._t(52)
-        footer_h = self._t(130)
+        margin = self._t(138)
+        gap = self._t(46)
+        footer_h = self._t(112)
 
         def font(size: float, bold: bool = False):
             return self._font(size, bold, font_scale)
 
-        cursor = self._draw_header(canvas, draw, font, colors, margin, self.width - margin, 118)
+        cursor = self._draw_header(canvas, draw, font, colors, margin, self.width - margin, 116)
 
         if hero_image is not None and theme.show_illustrations:
             cursor = self._paste_hero(
-                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(720) * font_scale)
-            ) + self._t(42)
+                canvas, hero_image, margin, self.width - margin, cursor, int(self._t(360) * font_scale)
+            ) + self._t(30)
             draw = ImageDraw.Draw(canvas)
 
         cursor = self._text_card(
             canvas, draw, self.content.introduction, (margin, cursor, self.width - margin),
-            {"font": font(36), "fill": colors["body"], "surface": colors["surface"],
-             "accent": colors["accent"], "bar": None, "padding": self._t(48)},
-        ) + self._t(38)
+            {"font": font(50), "fill": colors["body"], "surface": colors["surface"],
+             "accent": colors["accent"], "bar": None, "padding": self._t(36)},
+        ) + self._t(28)
 
         content_w = self.width - margin * 2
         col_w = (content_w - gap) // 2
-        head_size, body_size = 42.0, 30.0
-        padding = self._t(42)
-        max_img_h = int(self._t(540) * font_scale)
+        head_size, body_size = 62.0, 48.0
+        padding = self._t(34)
+        max_img_h = int(self._t(300) * font_scale)
 
         sections = list(self.content.sections)
         for row_start in range(0, len(sections), 2):
@@ -675,15 +680,15 @@ class InfographicRenderer:
 
         cursor = self._facts_card(
             canvas, draw, self.content.key_facts, (margin, cursor, self.width - margin), font, colors,
-            fact_size=32, heading_size=28, padding=self._t(48),
-        ) + self._t(32)
+            fact_size=46, heading_size=36, padding=self._t(36),
+        ) + self._t(24)
 
         cursor = self._text_card(
             canvas, draw, self.content.conclusion, (margin, cursor, self.width - margin),
-            {"heading": "TAKEAWAY", "heading_font": font(26, True), "font": font(34),
+            {"heading": "TAKEAWAY", "heading_font": font(32, True), "font": font(50),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(46)},
-        ) + self._t(36)
+             "bar": colors["accent"], "padding": self._t(36)},
+        ) + self._t(28)
 
         if cursor + footer_h > self.height and not force:
             return None
@@ -691,6 +696,32 @@ class InfographicRenderer:
         return canvas.convert("RGB")
 
     # -- card builders ------------------------------------------------------
+
+    def _fit_heading(self, make_font, base_font, text: str, size: float, max_width: int):
+        """Shrink a section heading so its longest word fits on one line.
+
+        Headings are short labels; without this the generic wrapper hard-splits
+        an over-long word with an ellipsis (e.g. "Condensati\u2026"), which looks
+        broken. Reducing the type size instead keeps the label legible. The loop
+        is needed because the width/point-size relation is not perfectly linear
+        once the font is rasterised, so a single ratio can still be a pixel or
+        two too wide.
+        """
+        longest = max((text or "").split(), key=len, default="")
+        if not longest:
+            return base_font
+        candidate = base_font
+        for _ in range(6):
+            word_w = text_width(longest, candidate)
+            if word_w <= max_width:
+                break
+            size = max(size * 0.55, size * max_width / word_w)
+            candidate = make_font(size, True)
+        return candidate
+
+    def _bar_inset(self) -> int:
+        """Left offset that clears the accent bar drawn by :meth:`_card_shell`."""
+        return self._t(26) + self._t(16) + self._t(20)
 
     def _card_shell(
         self,
@@ -755,6 +786,9 @@ class InfographicRenderer:
         padding = padding if padding is not None else self._t(46)
         bar_gap = self._t(30)
         thumb = self._t(thumb_size) if illustration is not None else 0
+        # Never let the thumbnail take more than a third of the card width, or a
+        # narrow column squeezes the heading into mid-word line breaks.
+        thumb = min(thumb, int((x1 - x0) * 0.33))
 
         text_x = x0 + padding + bar_gap + (thumb + self._t(40) if thumb else 0)
         inner_w = (x1 - padding) - text_x
@@ -776,6 +810,7 @@ class InfographicRenderer:
 
         heading_text = section.heading
         heading_w = max(self._t(120), inner_w - icon_w)
+        heading_font = self._fit_heading(font, heading_font, heading_text, head_size, heading_w)
         text_h = _measure_lines(heading_text, heading_font, heading_w, 1.2) + self._t(12)
         text_h += _measure_lines(section.body, body_font, inner_w)
 
@@ -809,14 +844,18 @@ class InfographicRenderer:
         ``img_h`` is the height the illustration will occupy (full card width,
         no cropping); ``text_h`` is the heading + body height below it.
         """
-        inner_w = max(1, col_w - padding * 2)
+        inset = max(padding, self._bar_inset())
+        inner_w = max(1, col_w - inset - padding)
         heading_font = font(head_size, True)
         body_font = font(body_size)
         text_h = _measure_lines(section.heading, heading_font, inner_w, 1.2) + self._t(14)
         text_h += _measure_lines(section.body, body_font, inner_w)
         img_h = 0
         if illustration is not None:
-            img_h = _fit_width_size(illustration.size, inner_w, max_img_h)[1]
+            # Full-card-width banner: a fixed height (cover-cropped) keeps every
+            # card's artwork the same size regardless of its aspect ratio, so
+            # square AI images don't collapse to tiny centred thumbnails.
+            img_h = max_img_h
         return inner_w, img_h, text_h
 
     def _measure_grid_card(self, section, illustration, col_w, font, head_size, body_size, padding, max_img_h) -> int:
@@ -865,28 +904,30 @@ class InfographicRenderer:
             except Exception:  # noqa: BLE001 - never let a missing glyph break layout
                 icon_w = 0
         heading_w = max(self._t(120), inner_w - icon_w)
+        heading_font = self._fit_heading(font, heading_font, section.heading, head_size, heading_w)
 
         draw = self._card_shell(canvas, (x0, y0, x1, y1), colors["surface"], accent)
         gap = self._t(28) if img_h else 0
         content_h = img_h + gap + text_h
         y = y0 + max(padding, (y1 - y0 - content_h) // 2)
+        content_x = x0 + max(padding, self._bar_inset())
 
         if illustration is not None:
             _, drawn_h = paste_rounded(
                 canvas,
                 illustration,
-                (x0 + padding, y, x0 + padding + inner_w, y + img_h),
+                (content_x, y, content_x + inner_w, y + img_h),
                 self._t(24),
-                fit="width",
+                fit="cover",
             )
             draw = ImageDraw.Draw(canvas)
             y += drawn_h + gap
 
         if icon_w:
-            draw.text((x0 + padding, y), icon, font=emoji_font, embedded_color=True)
-        draw_paragraph(draw, section.heading, (x0 + padding + icon_w, y), heading_font, colors["heading"], heading_w, 1.2)
+            draw.text((content_x, y), icon, font=emoji_font, embedded_color=True)
+        draw_paragraph(draw, section.heading, (content_x + icon_w, y), heading_font, colors["heading"], heading_w, 1.2)
         y += _measure_lines(section.heading, heading_font, heading_w, 1.2) + self._t(14)
-        draw_paragraph(draw, section.body, (x0 + padding, y), body_font, colors["body"], inner_w)
+        draw_paragraph(draw, section.body, (content_x, y), body_font, colors["body"], inner_w)
 
     def _facts_card(
         self,
