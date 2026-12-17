@@ -517,14 +517,14 @@ class InfographicRenderer:
 
         cursor = self._facts_card(
             canvas, draw, self.content.key_facts, (margin, cursor, self.width - margin), font, colors,
-            fact_size=40, heading_size=34, padding=self._t(38),
+            fact_size=52, heading_size=42, padding=self._t(30),
         ) + self._t(22)
 
         cursor = self._text_card(
             canvas, draw, self.content.conclusion, (margin, cursor, self.width - margin),
-            {"heading": "TAKEAWAY", "heading_font": font(30, True), "font": font(42),
+            {"heading": "TAKEAWAY", "heading_font": font(38, True), "font": font(54),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(38)},
+             "bar": colors["accent"], "padding": self._t(30)},
         ) + self._t(26)
 
         if cursor + footer_h > self.height and not force:
@@ -589,14 +589,14 @@ class InfographicRenderer:
 
         y = self._facts_card(
             canvas, draw, self.content.key_facts, (left[0], y, left[1]), font, colors,
-            fact_size=40, heading_size=34, padding=self._t(40),
+            fact_size=54, heading_size=42, padding=self._t(32),
         ) + self._t(20)
 
         y = self._text_card(
             canvas, draw, self.content.conclusion, (left[0], y, left[1]),
-            {"heading": "TAKEAWAY", "heading_font": font(30, True), "font": font(42),
+            {"heading": "TAKEAWAY", "heading_font": font(38, True), "font": font(56),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(38)},
+             "bar": colors["accent"], "padding": self._t(30)},
         )
         left_bottom = y
 
@@ -687,14 +687,14 @@ class InfographicRenderer:
 
         cursor = self._facts_card(
             canvas, draw, self.content.key_facts, (margin, cursor, self.width - margin), font, colors,
-            fact_size=46, heading_size=36, padding=self._t(36),
+            fact_size=56, heading_size=42, padding=self._t(30),
         ) + self._t(24)
 
         cursor = self._text_card(
             canvas, draw, self.content.conclusion, (margin, cursor, self.width - margin),
-            {"heading": "TAKEAWAY", "heading_font": font(32, True), "font": font(50),
+            {"heading": "TAKEAWAY", "heading_font": font(40, True), "font": font(60),
              "fill": colors["body"], "surface": colors["surface"], "accent": colors["accent"],
-             "bar": colors["accent"], "padding": self._t(36)},
+             "bar": colors["accent"], "padding": self._t(30)},
         ) + self._t(28)
 
         if cursor + footer_h > self.height and not force:
@@ -848,8 +848,10 @@ class InfographicRenderer:
     def _grid_card_parts(self, section, illustration, col_w, font, head_size, body_size, padding, max_img_h):
         """Measure one illustrated grid card: returns (inner_w, img_h, text_h).
 
-        ``img_h`` is the height the illustration will occupy (full card width,
-        no cropping); ``text_h`` is the heading + body height below it.
+        ``img_h`` is the height the illustration will occupy; it is derived from
+        the artwork's own aspect ratio (never wider than the card, never taller
+        than ``max_img_h``) so the *whole* image fits without cropping.
+        ``text_h`` is the heading + body height below it.
         """
         inset = max(padding, self._bar_inset())
         inner_w = max(1, col_w - inset - padding)
@@ -859,10 +861,13 @@ class InfographicRenderer:
         text_h += _measure_lines(section.body, body_font, inner_w)
         img_h = 0
         if illustration is not None:
-            # Full-card-width banner: a fixed height (cover-cropped) keeps every
-            # card's artwork the same size regardless of its aspect ratio, so
-            # square AI images don't collapse to tiny centred thumbnails.
-            img_h = max_img_h
+            # Size the artwork to its own aspect ratio so wide diagrams stay
+            # legible end-to-end and tall ones use the full height budget.
+            src_w, src_h = illustration.size
+            if src_w > 0 and src_h > 0:
+                img_h = min(max_img_h, max(1, int(round(inner_w * src_h / src_w))))
+            else:
+                img_h = max_img_h
         return inner_w, img_h, text_h
 
     def _measure_grid_card(self, section, illustration, col_w, font, head_size, body_size, padding, max_img_h) -> int:
@@ -925,7 +930,7 @@ class InfographicRenderer:
                 illustration,
                 (content_x, y, content_x + inner_w, y + img_h),
                 self._t(24),
-                fit="cover",
+                fit="contain",
             )
             draw = ImageDraw.Draw(canvas)
             y += drawn_h + gap
